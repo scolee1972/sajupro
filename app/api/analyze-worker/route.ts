@@ -6,6 +6,9 @@ import { BRAND, DISCLAIMER } from '@/lib/brand'
 
 export const maxDuration = 300
 
+// 사용할 Anthropic 공식 모델명 (환경변수가 없으면 Claude 3.5 Sonnet 기본값 사용)
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-20241022'
+
 const CATEGORY_KO: Record<string, string> = {
   general: '종합 운세 전략',
   career: '커리어 & 이직 타이밍',
@@ -74,7 +77,7 @@ export async function POST(request: NextRequest) {
     const { consultationId: id, body, saju } = await request.json()
     consultationId = id
 
-    console.log('🚀 [담운 사주원 15장 분석 엔진 시작]:', consultationId)
+    console.log('🚀 [담운 사주원 15장 분석 엔진 시작]:', consultationId, '| 사용 모델:', ANTHROPIC_MODEL)
 
     const {
       name, gender, address, familyInfo,
@@ -105,7 +108,6 @@ export async function POST(request: NextRequest) {
       year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
     })
     const currentYear = today.getFullYear()
-    const currentMonth = today.getMonth() + 1
     const birthYear = parseInt(birthDate.split('-')[0])
     const age = currentYear - birthYear
 
@@ -186,8 +188,8 @@ ${verificationInfo}
 }`
 
     const coreMessage = await anthropic.messages.create({
-      model: 'claude-sonnet-4-5-20250929',
-      max_tokens: 4000,
+      model: ANTHROPIC_MODEL,
+      max_tokens: 3000,
       messages: [{ role: 'user', content: corePrompt }],
     })
 
@@ -240,7 +242,7 @@ ${coreReference}
 `
 
     // =========================================================================
-    // 15개 챕터를 위한 8개 병렬 프롬프트 구성 (완벽한 구조 배분)
+    // 15개 챕터를 위한 8개 병렬 프롬프트 구성
     // =========================================================================
 
     // Part 1: 제1장 & 제2장
@@ -423,8 +425,8 @@ ${HTML_GUIDE}
     const messages = await Promise.all(
       prompts.map(async (prompt, i) => {
         const msg = await anthropic.messages.create({
-          model: 'claude-sonnet-4-5-20250929',
-          max_tokens: 16000,
+          model: ANTHROPIC_MODEL,
+          max_tokens: 8000,
           messages: [{ role: 'user', content: prompt }],
         })
         completed++
