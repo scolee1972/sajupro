@@ -108,7 +108,7 @@ HTML만 출력. 마크다운 금지.`
     })
 
     const message = await anthropic.messages.create({
-      model: 'claude-sonnet-4-5-20250929',
+      model: 'claude-3-5-sonnet-20241022',
       max_tokens: 8000,
       messages: [{ role: 'user', content: prompt }],
     })
