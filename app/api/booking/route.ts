@@ -105,7 +105,7 @@ ${sajuText}
 
         const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY!.trim() })
         const message = await anthropic.messages.create({
-          model: 'claude-3-5-sonnet-20241022',
+          model: 'claude-3-7-sonnet-20250219',
           max_tokens: 16000,
           messages: [{ role: 'user', content: prompt }],
         })

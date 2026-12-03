@@ -7,7 +7,7 @@ import { BRAND, DISCLAIMER } from '@/lib/brand'
 export const maxDuration = 300
 
 // 사용할 Anthropic 공식 모델명 (환경변수가 없으면 Claude 3.5 Sonnet 기본값 사용)
-const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-3-5-sonnet-20241022'
+const ANTHROPIC_MODEL = process.env.ANTHROPIC_MODEL || 'claude-3-7-sonnet-20250219'
 
 const CATEGORY_KO: Record<string, string> = {
   general: '종합 운세 전략',
