@@ -4,7 +4,6 @@ import Anthropic from '@anthropic-ai/sdk'
 import { getSajuText, calculateSaju } from '@/lib/saju'
 import { BRAND, DISCLAIMER } from '@/lib/brand'
 
-// ⚠️ Vercel 서버리스 실행 시간 300초(5분) 보장 (타임아웃 방지)
 export const maxDuration = 300
 
 const RELATIONSHIP_KO: Record<string, string> = {
@@ -28,6 +27,15 @@ function cleanHtml(html: string): string {
     .replace(/^\s*<body.*?>/gi, '')
     .replace(/<\/body>\s*$/gi, '')
     .trim()
+}
+
+// ⭐ thinking(추론) 블록이 있어도 실제 텍스트 블록을 100% 완벽 추출하는 안전 함수
+function extractText(content: any[]): string {
+  if (!Array.isArray(content)) return ''
+  return content
+    .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
+    .map((b) => b.text)
+    .join('\n')
 }
 
 // 담운 사주원 궁합 전문 어조 가이드
@@ -55,7 +63,7 @@ const HTML_GUIDE = `
 - 기본 박스: <div style="background:#FAF8F3; border:1px solid #E5DFD5; border-left:4px solid #B8925A; padding:18px 20px; border-radius:8px; margin:20px 0;">내용</div>
 - 시너지/기회 박스: <div style="background:#F0F7F4; border:1px solid #D5E8DF; border-left:4px solid #5B8A72; padding:18px 20px; border-radius:8px; margin:20px 0;">상호 시너지 및 길운</div>
 - 갈등/주의 박스: <div style="background:#FDF5F1; border:1px solid #F3DDD1; border-left:4px solid #B8714A; padding:18px 20px; border-radius:8px; margin:20px 0;">갈등 예방 및 리스크 관리</div>
-- 출력: HTML만 출력할 것. 마크다운(\`\`\`, ##, ** 등) 일절 금지.
+- 출력: HTML 태그만 출력할 것. 마크다운(\`\`\`, ##, ** 등) 절대 금지.
 `
 
 export async function POST(request: NextRequest) {
@@ -99,15 +107,15 @@ ${sajuText2}
 ${question || '두 사람의 성향 차이, 재물 및 인생 운세 흐름, 앞으로의 관계 개선 전략'}
 `
 
-    // Prompt 1: 1~3장 (원국 비교 및 일간 궁합)
+    // Prompt 1: 1~3장
     const prompt1 = `${TONE_GUIDE}
 ${commonInfo}
 
 다음 3개 장을 완성도 높은 HTML로 작성하십시오.
 
 <h2>제1장: 두 사람의 기질과 사주 핵심 요약</h2>
-- ${person1.name} 님의 사주 원국과 본질적 성향 요약 (6문장 이상, 비즈니스/인생 관점)
-- ${person2.name} 님의 사주 원국과 본질적 성향 요약 (6문장 이상, 현실적 관점)
+- ${person1.name} 님의 사주 원국과 본질적 성향 요약 (6문장 이상)
+- ${person2.name} 님의 사주 원국과 본질적 성향 요약 (6문장 이상)
 
 <h2>제2장: 사주 원국 구조 비교</h2>
 - 두 사람의 음양(陰陽) 비율 및 오행(木火土金水) 에너지 분포 비교
@@ -120,7 +128,7 @@ ${commonInfo}
 ${HTML_GUIDE}
 ⚠️ 제1장, 제2장, 제3장만 작성하십시오.`
 
-    // Prompt 2: 4~5장 (오행 보완 및 합충 분석)
+    // Prompt 2: 4~5장
     const prompt2 = `${TONE_GUIDE}
 ${commonInfo}
 
@@ -138,14 +146,14 @@ ${commonInfo}
 ${HTML_GUIDE}
 ⚠️ 제4장, 제5장만 작성하십시오.`
 
-    // Prompt 3: 6~8장 (장점, 주의점, 현실적 관계 운영 전략)
+    // Prompt 3: 6~8장
     const prompt3 = `${TONE_GUIDE}
 ${commonInfo}
 
 다음 3개 장을 완성도 높은 HTML로 작성하십시오.
 
 <h2>제6장: 두 사람이 함께할 때 발휘되는 5대 시너지 (장점)</h2>
-- 함께 있을 때 가장 강해지는 5가지 역량과 축복 (각 4문장 이상 상세 서술)
+- 함께 있을 때 가장 강해지는 5가지 역량과 축복 (각 4문장 이상)
 
 <h2>제7장: 반드시 경계해야 할 3대 리스크 요인</h2>
 - 사소한 오해가 큰 갈등으로 번지기 쉬운 3가지 취약점 (각 4문장 이상 단호하게 경고)
@@ -158,7 +166,7 @@ ${commonInfo}
 ${HTML_GUIDE}
 ⚠️ 제6장, 제7장, 제8장만 작성하십시오.`
 
-    // Prompt 4: 9~11장 (시기별 흐름, 실천 조언, 담운의 종합 평가 & 면책 고지)
+    // Prompt 4: 9~11장
     const prompt4 = `${TONE_GUIDE}
 ${commonInfo}
 
@@ -213,9 +221,11 @@ ${HTML_GUIDE}
       }),
     ])
 
+    // ⭐ 핵심 수정: extractText를 통해 어떤 블록 형태이든 텍스트만 온전히 추출
     const parts = messages.map((m, i) => {
-      const part = cleanHtml(m.content[0].type === 'text' ? m.content[0].text : '')
-      console.log(`✅ [${i + 1}/4 완료] 파트 길이:`, part.length)
+      const rawText = extractText(m.content)
+      const part = cleanHtml(rawText)
+      console.log(`✅ [${i + 1}/4 완료] 추출된 텍스트 길이:`, part.length)
       return part
     })
 
@@ -231,48 +241,42 @@ ${HTML_GUIDE}
 
     console.log('🎉 궁합 리포트 생성 완료. 총 길이:', reportHtml.length)
 
-    // Supabase DB 저장 (RLS 우회 키 적용)
-    let savedId = null
-    try {
-      const supabase = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-      )
+    // Supabase DB 저장
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    )
 
-      const { data, error } = await supabase
-        .from('compatibility_readings')
-        .insert({
-          person1_name: person1.name,
-          person1_gender: person1.gender,
-          person1_birth_date: person1.birth_date,
-          person1_birth_time: person1.birth_time,
-          person1_birth_city: person1.birth_city,
-          person1_calendar: person1.calendar,
-          person2_name: person2.name,
-          person2_gender: person2.gender,
-          person2_birth_date: person2.birth_date,
-          person2_birth_time: person2.birth_time,
-          person2_birth_city: person2.birth_city,
-          person2_calendar: person2.calendar,
-          relationship_type: relationship,
-          question: question || '',
-          report_html: reportHtml,
-        })
-        .select()
-        .single()
+    const { data, error } = await supabase
+      .from('compatibility_readings')
+      .insert({
+        person1_name: person1.name,
+        person1_gender: person1.gender,
+        person1_birth_date: person1.birth_date,
+        person1_birth_time: person1.birth_time,
+        person1_birth_city: person1.birth_city,
+        person1_calendar: person1.calendar,
+        person2_name: person2.name,
+        person2_gender: person2.gender,
+        person2_birth_date: person2.birth_date,
+        person2_birth_time: person2.birth_time,
+        person2_birth_city: person2.birth_city,
+        person2_calendar: person2.calendar,
+        relationship_type: relationship,
+        question: question || '',
+        report_html: reportHtml,
+      })
+      .select()
+      .single()
 
-      if (!error && data) {
-        savedId = data.id
-      }
-    } catch (dbErr) {
-      console.error('⚠️ DB 저장 경고 (리포트는 정상 반환됨):', dbErr)
+    if (error) {
+      console.error('❌ DB 저장 에러:', error)
+      throw error
     }
 
-    // ⭐ 프론트엔드가 요구하는 모든 필드(reportHtml, report_html, id)를 완벽 반환
     return NextResponse.json({
       success: true,
-      id: savedId,
-      reportHtml: reportHtml,
+      id: data.id,
       report_html: reportHtml,
     })
 
