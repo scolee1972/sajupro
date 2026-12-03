@@ -202,22 +202,22 @@ ${HTML_GUIDE}
     console.log('🤖 궁합 4개 분석 병렬 시작...')
     const messages = await Promise.all([
       anthropic.messages.create({
-        model: 'claude-3-7-sonnet-20250219',
+        model: 'claude-sonnet-5-5',
         max_tokens: 16000,
         messages: [{ role: 'user', content: prompt1 }],
       }),
       anthropic.messages.create({
-        model: 'claude-3-7-sonnet-20250219',
+        model: 'claude-sonnet-5-5',
         max_tokens: 16000,
         messages: [{ role: 'user', content: prompt2 }],
       }),
       anthropic.messages.create({
-        model: 'claude-3-7-sonnet-20250219',
+        model: 'claude-sonnet-5-5',
         max_tokens: 16000,
         messages: [{ role: 'user', content: prompt3 }],
       }),
       anthropic.messages.create({
-        model: 'claude-3-7-sonnet-20250219',
+        model: 'claude-sonnet-5-5',
         max_tokens: 16000,
         messages: [{ role: 'user', content: prompt4 }],
       }),
