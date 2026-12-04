@@ -3,6 +3,9 @@ import { createClient } from '@supabase/supabase-js'
 import Anthropic from '@anthropic-ai/sdk'
 import { getSajuText, calculateSaju } from '@/lib/saju'
 
+export const maxDuration = 300 // 5분 (장별 병렬 생성)
+export const dynamic = 'force-dynamic'
+
 const RELATIONSHIP_KO: Record<string, string> = {
   couple: '연인', married: '부부', family: '가족',
   friend: '친구', colleague: '직장동료', business: '사업파트너',
@@ -99,135 +102,103 @@ ${sajuText2}
 [고객 질문] ${question || '관계 전반에 대한 궁합 분석'}
 `
 
-    const prompt1 = `20년 넘게 명리학을 깊이 연구한 대기업 임원 출신의 명리 전략가.
 
-${TONE_GUIDE}
+    const rel = RELATIONSHIP_KO[relationship]
 
-${commonInfo}
-
-작성할 내용 (3개 장 모두 완료):
-
-[제1장: 두 사람의 사주 요약]
+    // 11개 장을 장마다 따로 생성 (응답 길이 한도로 잘리는 문제 방지)
+    const CHAPTERS: string[] = [
+      `[제1장: 두 사람의 사주 요약]
 - ${person1.name}님 사주 요약 (5문장 이상, 단호하게)
-- ${person2.name}님 사주 요약 (5문장 이상, 단호하게)
-
-[제2장: 사주 원국 비교]
-- 두 사람의 사주를 표로 비교
-- 핵심 차이점과 공통점 (명확하게)
-
-[제3장: 일간 궁합 분석 (${p1DayMaster} ↔ ${p2DayMaster})]
+- ${person2.name}님 사주 요약 (5문장 이상, 단호하게)`,
+      `[제2장: 사주 원국 비교]
+- 두 사람의 사주를 표로 비교 (년주·월주·일주·시주·일간·오행 분포·핵심 성향)
+- 핵심 차이점 (5문장 이상, 명확하게)
+- 주요 공통점 (4문장 이상)`,
+      `[제3장: 일간 궁합 분석 (${p1DayMaster} ↔ ${p2DayMaster})]
 - 일간끼리의 관계 분석 (10문장 이상)
 - 생극 관계 (단호하게 설명)
-- 서로에게 미치는 영향
-
-${HTML_GUIDE}
-
-⚠️ 1~3장만 작성!`
-
-    const prompt2 = `20년 넘게 명리학을 깊이 연구한 대기업 임원 출신의 명리 전략가.
-
-${TONE_GUIDE}
-
-${commonInfo}
-
-작성할 내용:
-
-[제4장: 오행 상호 보완성] (10문장 이상)
+- 서로에게 미치는 구체적 영향
+- 고객 질문에 비춘 현재 상황 진단`,
+      `[제4장: 오행 상호 보완성] (10문장 이상)
 - 두 사람의 오행 분포
 - 부족한 오행 보완 여부
-- 과다한 오행의 영향
-
-[제5장: 합·충·형 관계] (10문장 이상)
+- 과다한 오행의 실전적 영향`,
+      `[제5장: 합·충·형 관계] (10문장 이상)
 - 천간합/지지합
 - 충/형/파/해
 - 실전적 의미 (강하게)
-
-${HTML_GUIDE}
-
-⚠️ 4~5장만!`
-
-    const prompt3 = `20년 넘게 명리학을 깊이 연구한 대기업 임원 출신의 명리 전략가.
-
-${TONE_GUIDE}
-
-${commonInfo}
-
-작성할 내용:
-
-[제6장: 관계의 장점 5가지]
-각 장점마다 4문장 이상, 강하게 부각
-
-[제7장: 반드시 주의해야 할 점 3가지]
-각 주의점마다 4문장 이상, 단호하게 경고
-
-[제8장: ${RELATIONSHIP_KO[relationship]} 관계 운영 전략]
+- 합충형의 종합 판단`,
+      `[제6장: 관계의 장점 5가지]
+각 장점마다 4문장 이상, 강하게 부각`,
+      `[제7장: 반드시 주의해야 할 점 3가지]
+각 주의점마다 4문장 이상, 단호하게 경고하고 구체적 대책 제시`,
+      `[제8장: ${rel} 관계 운영 전략]
 - 일상 운영 방법 (10문장 이상)
 - 갈등 해결 방법 (구체적으로)
-- 관계 강화 방법
-
-${HTML_GUIDE}
-
-⚠️ 6~8장만!`
-
-    const prompt4 = `20년 넘게 명리학을 깊이 연구한 대기업 임원 출신의 명리 전략가.
-
-${TONE_GUIDE}
-
-${commonInfo}
-
-작성할 내용:
-
-[제9장: 시기별 흐름 (현재~3년 후)]
+- 관계 강화 방법`,
+      `[제9장: 시기별 흐름 (현재~3년 후)]
 - 올해 관계 흐름 (5문장 이상)
 - 내년 관계 흐름 (5문장 이상)
 - 내후년 관계 흐름 (5문장 이상)
-- 향후 3년 종합
-
-[제10장: 실천 조언 5가지]
-각 조언마다 4문장 이상으로 구체적으로
-
-[제11장: 종합 평가]
-- 궁합 점수 (100점 만점)
+- 향후 3년 종합`,
+      `[제10장: 실천 조언 5가지]
+각 조언마다 4문장 이상으로 구체적으로`,
+      `[제11장: 종합 평가]
+- 궁합 점수 (100점 만점, 항목별 세부 점수 포함)
 - 종합 의견 (10문장 이상, "20년 연구와 비즈니스 현장 경험을 바탕으로 내린 결론"임을 반드시 명시)
-- 응원 메시지 (5문장 이상, 따뜻하지만 단호하게)
+- 응원 메시지 (5문장 이상, 따뜻하지만 단호하게)`,
+    ]
+
+    const buildPrompt = (chapter: string, idx: number) => `20년 넘게 명리학을 깊이 연구한 대기업 임원 출신의 명리 전략가.
+
+${TONE_GUIDE}
+
+${commonInfo}
+
+작성할 내용 (전체 11개 장 중 제${idx + 1}장 하나만 작성):
+
+${chapter}
 
 ${HTML_GUIDE}
 
-⚠️ 9~11장 모두 완료!`
+⚠️ 제${idx + 1}장만 작성하고, 반드시 장의 마지막 문장까지 끝맺으십시오. 다른 장은 쓰지 마십시오.`
 
     const anthropic = new Anthropic({
       apiKey: process.env.ANTHROPIC_API_KEY!.trim(),
+      maxRetries: 4,
     })
 
-    console.log('🤖 궁합 4개 분석 병렬 시작...')
-    const messages = await Promise.all([
-      anthropic.messages.create({
-        model: 'claude-sonnet-5-5',
-        max_tokens: 16000,
-        messages: [{ role: 'user', content: prompt1 }],
-      }),
-      anthropic.messages.create({
-        model: 'claude-sonnet-5-5',
-        max_tokens: 16000,
-        messages: [{ role: 'user', content: prompt2 }],
-      }),
-      anthropic.messages.create({
-        model: 'claude-sonnet-5-5',
-        max_tokens: 16000,
-        messages: [{ role: 'user', content: prompt3 }],
-      }),
-      anthropic.messages.create({
-        model: 'claude-sonnet-5-5',
-        max_tokens: 16000,
-        messages: [{ role: 'user', content: prompt4 }],
-      }),
-    ])
+    const textOf = (m: any): string =>
+      (m.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')
 
-    const parts = messages.map((m, i) => {
-      const part = cleanHtml((m.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('') || ''))
-      console.log(`✅ ${i + 1}/4 완료, 길이:`, part.length)
-      return part
-    })
+    // 장 하나 생성 - 길이 한도로 끊기면 이어쓰기 (최대 2회)
+    async function writeChapter(prompt: string, idx: number): Promise<string> {
+      let text = ''
+      const history: any[] = [{ role: 'user', content: prompt }]
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const m = await anthropic.messages.create({
+          model: 'claude-sonnet-5-5',
+          max_tokens: 16000,
+          messages: history,
+        })
+        const chunk = textOf(m)
+        text += chunk
+        if (m.stop_reason !== 'max_tokens') break
+        console.log(`⚠️ ${idx + 1}장 길이 한도 도달 → 이어쓰기 ${attempt + 1}`)
+        history.push({ role: 'assistant', content: chunk || '(내용 없음)' })
+        history.push({ role: 'user', content: '응답이 중간에 끊겼습니다. 끊긴 바로 그 지점부터 이어서 HTML로만 작성하십시오. 앞 내용은 반복하지 말고, 장의 마지막 문장까지 끝맺으십시오.' })
+      }
+      return text
+    }
+
+    console.log('🤖 궁합 11개 장 병렬 생성 시작...')
+    const parts = await Promise.all(
+      CHAPTERS.map(async (ch, i) => {
+        const part = cleanHtml(await writeChapter(buildPrompt(ch, i), i))
+        console.log(`✅ ${i + 1}/11장 완료, 길이:`, part.length)
+        return part
+      })
+    )
 
     let reportHtml = parts.join('\n\n')
     
