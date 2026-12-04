@@ -51,12 +51,10 @@ export default function CompatibilityResultPage() {
   const [loading, setLoading] = useState(true)
   const [errorMsg, setErrorMsg] = useState('')
 
-  // 1. 하이드레이션 에러(#418) 방지를 위한 마운트 확인
   useEffect(() => {
     setMounted(true)
   }, [])
 
-  // 2. DB에서 데이터 불러오기
   useEffect(() => {
     if (!mounted || !id) return
 
@@ -84,7 +82,6 @@ export default function CompatibilityResultPage() {
     loadData()
   }, [mounted, id])
 
-  // SSR / CSR 불일치 방지
   if (!mounted) return null
 
   if (loading) {
@@ -135,7 +132,7 @@ export default function CompatibilityResultPage() {
       fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       color: '#1F2A44',
     }}>
-      {/* 상단 네비게이션 & 버튼 */}
+      {/* 상단 버튼 */}
       <div style={{
         maxWidth: '920px', margin: '0 auto 20px',
         display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px'
@@ -206,7 +203,7 @@ export default function CompatibilityResultPage() {
         </div>
       </div>
 
-      {/* 관계 및 의뢰 사연 카드 */}
+      {/* 사연 카드 */}
       <div style={{
         maxWidth: '920px', margin: '0 auto 24px',
         background: '#FAF8F3', border: '1px solid #E5DFD5',
@@ -226,11 +223,11 @@ export default function CompatibilityResultPage() {
         )}
       </div>
 
-      {/* 리포트 본문 출력 영역 (HTML 렌더링) */}
+      {/* 리포트 본문 출력 영역 */}
       <div style={{
         maxWidth: '920px', margin: '0 auto',
         background: 'white', border: '1px solid #E5DFD5',
-        borderRadius: '16px', padding: '40px 30px',
+        borderRadius: '16px', padding: '40px 32px',
         boxShadow: '0 4px 20px rgba(0,0,0,0.04)',
       }}>
         {data.report_html && data.report_html.trim().length > 0 ? (
@@ -242,10 +239,7 @@ export default function CompatibilityResultPage() {
           <div style={{ textAlign: 'center', padding: '60px 20px', color: '#666' }}>
             <div style={{ fontSize: '40px', marginBottom: '12px' }}>📄</div>
             <p style={{ fontSize: '16px', fontWeight: 'bold', color: '#1F2A44' }}>
-              리포트 본문이 생성되지 않았거나 비어 있습니다.
-            </p>
-            <p style={{ fontSize: '14px', color: '#888', marginTop: '6px' }}>
-              새로 궁합 분석을 시작해 주시기 바랍니다.
+              리포트 본문이 비어 있습니다.
             </p>
           </div>
         )}
