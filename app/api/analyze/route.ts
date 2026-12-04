@@ -243,7 +243,7 @@ ${HTML_GUIDE}
       prompts.map((prompt, i) => {
         console.log(`  ${i + 1}/4: ${partNames[i]} 시작`)
         return anthropic.messages.create({
-          model: 'claude-sonnet-5-5',
+          model: 'claude-sonnet-4-5-20250929',
           max_tokens: 8000, // 잘림 방지를 위해 토큰 여유 확보
           messages: [{ role: 'user', content: prompt }],
         })
