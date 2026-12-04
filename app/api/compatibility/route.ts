@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
-export const maxDuration = 300 // 5분 타임아웃
+export const maxDuration = 300 // 5분
 export const dynamic = 'force-dynamic'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || ''
@@ -10,7 +10,6 @@ const supabase = createClient(supabaseUrl, supabaseKey)
 
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || ''
 
-// 사용 가능한 Claude 모델 목록 (실패 시 순차적 자동 전환)
 const CANDIDATE_MODELS = [
   'claude-sonnet-5-5',
   'claude-3-7-sonnet-20250219',
@@ -19,7 +18,6 @@ const CANDIDATE_MODELS = [
   'claude-3-5-haiku-20241022'
 ]
 
-// Claude 응답 텍스트 추출 함수 (thinking 블록 및 일반 text 블록 완벽 처리)
 function extractText(content: any): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
@@ -29,7 +27,6 @@ function extractText(content: any): string {
     .join('\n')
 }
 
-// 한자 표기 정규화
 function cleanHanja(text: string): string {
   return text
     .replace(/목\(\s*\)/g, '목(木)')
@@ -39,10 +36,9 @@ function cleanHanja(text: string): string {
     .replace(/수\(\s*\)/g, '수(水)')
 }
 
-// 모델 폴백 지원 Claude 호출 함수
 async function callClaudeWithFallback(system: string, userPrompt: string, maxTokens: number = 4000): Promise<string> {
   if (!ANTHROPIC_API_KEY) {
-    throw new Error('ANTHROPIC_API_KEY 환경변수가 설정되어 있지 않습니다. Vercel 환경변수를 확인하세요.')
+    throw new Error('ANTHROPIC_API_KEY 환경변수가 설정되어 있지 않습니다.')
   }
 
   let lastError = ''
@@ -67,8 +63,7 @@ async function callClaudeWithFallback(system: string, userPrompt: string, maxTok
 
       if (!response.ok) {
         lastError = `[${model}] ${data.error?.message || response.statusText}`
-        console.warn(`Claude API (${model}) 호출 실패:`, lastError)
-        continue // 다음 후보 모델로 재시도
+        continue
       }
 
       const text = extractText(data.content)
@@ -77,21 +72,20 @@ async function callClaudeWithFallback(system: string, userPrompt: string, maxTok
       }
     } catch (err: any) {
       lastError = `[${model}] 네트워크 에러: ${err.message}`
-      console.warn(`Claude API (${model}) 요청 중단:`, lastError)
     }
   }
 
-  throw new Error(`모든 Claude 모델 호출에 실패했습니다. 마지막 오류: ${lastError}`)
+  throw new Error(`모든 Claude 모델 호출 실패: ${lastError}`)
 }
 
-// 1. GET: 특정 ID의 궁합 결과 안전 조회 (RLS 우회)
+// 1. GET: 특정 ID 조회 (안전한 에러 방지)
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
     const id = searchParams.get('id')
 
-    if (!id) {
-      return NextResponse.json({ success: false, error: 'ID 파라미터가 필요합니다.' }, { status: 400 })
+    if (!id || id === 'undefined' || id === 'null') {
+      return NextResponse.json({ success: false, error: '유효한 ID가 전달되지 않았습니다.' }, { status: 400 })
     }
 
     const { data, error } = await supabase
@@ -101,7 +95,7 @@ export async function GET(req: NextRequest) {
       .single()
 
     if (error || !data) {
-      return NextResponse.json({ success: false, error: error?.message || '데이터를 찾을 수 없습니다.' }, { status: 404 })
+      return NextResponse.json({ success: false, error: error?.message || '해당 궁합 기록을 찾을 수 없습니다.' }, { status: 404 })
     }
 
     return NextResponse.json({ success: true, record: data })
@@ -125,8 +119,7 @@ export async function POST(req: NextRequest) {
 - 프로필: 30년 가까이 조직·마케팅 현장에서 사람을 뽑고 키운 대기업 임원 출신 + 20년 넘는 명리학 연구.
 - 철학: "단정보다 전략", "겁주지 않기", "현실 비즈니스/재무/심리 언어".
 - 미신적 공포(살, 액운, 부적)는 일절 배제하고, 두 사람의 기질 상호작용과 구체적 실행 로드맵(연도별/재무/주거 전략)을 제공합니다.
-- HTML 형식으로 작성하며 (<section>, <h3>, <table>, <ul>, <p> 등), style은 inline으로 품격 있고 정갈하게 작성하세요.
-- 테이블 스타일: table style="width:100%; border-collapse:collapse; margin:16px 0;" th/td style="border:1px solid #E5DFD3; padding:10px; text-align:center;"
+- HTML 형식으로 작성하며 (<section>, <h3>, <table>, <ul>, <p> 등), style은 inline으로 깔끔하게 작성하세요.
 `
 
     const baseContext = `
@@ -137,8 +130,7 @@ export async function POST(req: NextRequest) {
 - 의뢰인의 집중 사연: ${user_notes || '평생 궁합 및 전반적 기질 분석'}
 `
 
-    // 안정적인 2단계 통합 생성
-    // Part A: 제1장 ~ 제5장 (기질, 오행, 조화도 스코어, 소통/갈등, 재물 시너지)
+    // Part A: 1~5장
     const promptPartA = `
 ${baseContext}
 
@@ -150,7 +142,7 @@ ${baseContext}
 - 제5장: 재물운 및 경제적 시너지 분석 (남편의 직장/사업 전환기 및 부부 공동 재정 안정화 룰)
 `
 
-    // Part B: 제6장 ~ 제11장 (연도별 5개년 흐름, 주거/부동산, 자녀운, 커리어 안정화, 건강, 최종 제언)
+    // Part B: 6~11장
     const promptPartB = `
 ${baseContext}
 
@@ -163,7 +155,6 @@ ${baseContext}
 - 제11장: 담운(潭雲)의 최종 제언 (두 사람을 위한 3대 황금 수칙 및 담운 사주원 공식 면책조항)
 `
 
-    // 2단계 순차/안정 호출
     const textA = await callClaudeWithFallback(systemInstruction, promptPartA, 4000)
     const textB = await callClaudeWithFallback(systemInstruction, promptPartB, 4000)
 
@@ -171,8 +162,7 @@ ${baseContext}
 
     let finalId = existing_id
 
-    if (existing_id) {
-      // 기존 레코드에 결과 업데이트
+    if (existing_id && existing_id !== 'undefined') {
       const { error: updateErr } = await supabase
         .from('compatibility_results')
         .update({
@@ -182,11 +172,8 @@ ${baseContext}
         })
         .eq('id', existing_id)
 
-      if (updateErr) {
-        console.error('Supabase 업데이트 실패:', updateErr)
-      }
+      if (updateErr) throw updateErr
     } else {
-      // 신규 레코드 등록
       const { data: newRow, error: insertErr } = await supabase
         .from('compatibility_results')
         .insert({
@@ -200,11 +187,8 @@ ${baseContext}
         .select()
         .single()
 
-      if (insertErr) {
-        console.error('Supabase 등록 실패:', insertErr)
-      } else if (newRow) {
-        finalId = newRow.id
-      }
+      if (insertErr) throw insertErr
+      if (newRow) finalId = newRow.id
     }
 
     return NextResponse.json({
@@ -215,7 +199,7 @@ ${baseContext}
   } catch (err: any) {
     console.error('API Error in /api/compatibility:', err)
     return NextResponse.json(
-      { success: false, error: err.message || '서버 처리 중 예상치 못한 오류가 발생했습니다.' },
+      { success: false, error: err.message || '서버 처리 중 오류가 발생했습니다.' },
       { status: 500 }
     )
   }

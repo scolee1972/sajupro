@@ -30,7 +30,8 @@ interface CompatibilityRecord {
 export default function CompatibilityResultPage() {
   const params = useParams()
   const router = useRouter()
-  const id = params?.id as string
+  const rawId = params?.id
+  const id = typeof rawId === 'string' ? rawId : Array.isArray(rawId) ? rawId[0] : ''
 
   const [record, setRecord] = useState<CompatibilityRecord | null>(null)
   const [loading, setLoading] = useState(true)
@@ -43,9 +44,9 @@ export default function CompatibilityResultPage() {
     setMounted(true)
   }, [])
 
-  // 서버 API를 통해 안전하게 데이터 조회 (RLS 우회)
+  // 서버 API를 통해 안전하게 데이터 조회
   const loadRecordData = async () => {
-    if (!id) return
+    if (!id || id === 'undefined') return
     try {
       setLoading(true)
       setError(null)
@@ -68,7 +69,7 @@ export default function CompatibilityResultPage() {
   }
 
   useEffect(() => {
-    if (mounted && id) {
+    if (mounted && id && id !== 'undefined') {
       loadRecordData()
     }
   }, [mounted, id])
@@ -218,7 +219,7 @@ export default function CompatibilityResultPage() {
         )}
       </div>
 
-      {/* 리포트 본문 또는 생성 안내 영역 */}
+      {/* 리포트 본문 또는 생성 버튼 */}
       <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
         {hasReport ? (
           <div 
