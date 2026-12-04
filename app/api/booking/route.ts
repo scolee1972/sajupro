@@ -105,12 +105,12 @@ ${sajuText}
 
         const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY!.trim() })
         const message = await anthropic.messages.create({
-          model: 'claude-sonnet-4-5-20250929',
+          model: 'claude-sonnet-5-5',
           max_tokens: 16000,
           messages: [{ role: 'user', content: prompt }],
         })
 
-        const reportHtml = message.content[0].type === 'text' ? message.content[0].text : ''
+        const reportHtml = (message.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('') || '')
 
         // 고객 저장
         const { data: customer } = await supabase

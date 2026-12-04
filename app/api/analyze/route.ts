@@ -243,14 +243,14 @@ ${HTML_GUIDE}
       prompts.map((prompt, i) => {
         console.log(`  ${i + 1}/4: ${partNames[i]} 시작`)
         return anthropic.messages.create({
-          model: 'claude-sonnet-4-5-20250929',
+          model: 'claude-sonnet-5-5',
           max_tokens: 8000, // 잘림 방지를 위해 토큰 여유 확보
           messages: [{ role: 'user', content: prompt }],
         })
       })
     )
 
-    const parts = messages.map((m) => cleanHtml(m.content[0].type === 'text' ? m.content[0].text : ''))
+    const parts = messages.map((m) => cleanHtml((m.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('') || '')))
     
     let reportHtml = parts.join('\n\n')
 

@@ -201,14 +201,14 @@ JSON 형식으로만 출력:
 ⚠️ JSON만! 다른 설명 금지!`
 
     const coreMessage = await anthropic.messages.create({
-      model: 'claude-sonnet-4-5-20250929',
+      model: 'claude-sonnet-5-5',
       max_tokens: 4000,
       messages: [{ role: 'user', content: corePrompt }],
     })
 
     let coreData: any = {}
     try {
-      const coreText = coreMessage.content[0].type === 'text' ? coreMessage.content[0].text : '{}'
+      const coreText = (coreMessage.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('') || '{}')
       const jsonMatch = coreText.match(/\{[\s\S]*\}/)
       if (jsonMatch) {
         coreData = JSON.parse(jsonMatch[0])
@@ -486,7 +486,7 @@ ${HTML_GUIDE}
     const messages = await Promise.all(
       prompts.map(async (prompt, i) => {
         const msg = await anthropic.messages.create({
-          model: 'claude-sonnet-4-5-20250929',
+          model: 'claude-sonnet-5-5',
           max_tokens: 16000,
           messages: [{ role: 'user', content: prompt }],
         })
@@ -499,7 +499,7 @@ ${HTML_GUIDE}
     )
 
     const parts = messages.map((m, i) => {
-      const part = cleanHtml(m.content[0].type === 'text' ? m.content[0].text : '')
+      const part = cleanHtml((m.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('') || ''))
       return part
     })
 

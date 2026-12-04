@@ -108,13 +108,13 @@ HTML만 출력. 마크다운 금지.`
     })
 
     const message = await anthropic.messages.create({
-      model: 'claude-sonnet-4-5-20250929',
+      model: 'claude-sonnet-5-5',
       max_tokens: 8000,
       messages: [{ role: 'user', content: prompt }],
     })
 
     const answerHtml = cleanHtml(
-      message.content[0].type === 'text' ? message.content[0].text : ''
+      (message.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('') || '')
     )
 
     const supabase = createClient(

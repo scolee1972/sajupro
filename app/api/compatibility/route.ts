@@ -202,29 +202,29 @@ ${HTML_GUIDE}
     console.log('🤖 궁합 4개 분석 병렬 시작...')
     const messages = await Promise.all([
       anthropic.messages.create({
-        model: 'claude-sonnet-4-5-20250929',
+        model: 'claude-sonnet-5-5',
         max_tokens: 16000,
         messages: [{ role: 'user', content: prompt1 }],
       }),
       anthropic.messages.create({
-        model: 'claude-sonnet-4-5-20250929',
+        model: 'claude-sonnet-5-5',
         max_tokens: 16000,
         messages: [{ role: 'user', content: prompt2 }],
       }),
       anthropic.messages.create({
-        model: 'claude-sonnet-4-5-20250929',
+        model: 'claude-sonnet-5-5',
         max_tokens: 16000,
         messages: [{ role: 'user', content: prompt3 }],
       }),
       anthropic.messages.create({
-        model: 'claude-sonnet-4-5-20250929',
+        model: 'claude-sonnet-5-5',
         max_tokens: 16000,
         messages: [{ role: 'user', content: prompt4 }],
       }),
     ])
 
     const parts = messages.map((m, i) => {
-      const part = cleanHtml(m.content[0].type === 'text' ? m.content[0].text : '')
+      const part = cleanHtml((m.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('') || ''))
       console.log(`✅ ${i + 1}/4 완료, 길이:`, part.length)
       return part
     })
